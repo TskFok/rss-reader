@@ -1,4 +1,7 @@
-.PHONY: build build-web build-local build-linux-amd64 build-linux-arm64 build-darwin-amd64 build-darwin-arm64 build-windows-amd64 docker-build docker-build-cross docker-build-cross-push docker-build-linux-amd64 docker-build-linux-arm64 test run
+.PHONY: build build-web build-local build-linux-amd64 build-linux-arm64 build-darwin-amd64 build-darwin-arm64 build-windows-amd64 docker-build docker-buildx-ensure docker-build-cross docker-build-cross-push docker-build-linux-amd64 docker-build-linux-arm64 test run
+
+# 多平台镜像使用的 buildx builder。只通过 --builder 指定，不切换当前默认 builder。
+BUILDX_BUILDER ?= rss-reader
 
 # 本机目标 OS/ARCH（不受环境中 GOOS/GOARCH 影响）。若 shell 里残留交叉编译变量，直接 go run 会生成 foreign 二进制并在本机 exec 时报 exec format error。
 HOST_GOOS := $(shell go env GOHOSTOS)
@@ -54,21 +57,26 @@ test:
 docker-build:
 	docker build -t rss-reader:latest .
 
-# 跨平台 Docker 构建，输出 tar 到 dist/ (需先执行: docker buildx create --use)
-docker-build-cross:
+# 为多平台构建准备独立的 buildx builder。
+docker-buildx-ensure:
+	@docker buildx inspect $(BUILDX_BUILDER) >/dev/null 2>&1 || \
+		docker buildx create --name $(BUILDX_BUILDER) --driver docker-container --bootstrap
+
+# 跨平台 Docker 构建，输出 tar 到 dist/
+docker-build-cross: docker-buildx-ensure
 	@mkdir -p dist
-	docker buildx build --platform linux/amd64 -o type=docker,dest=dist/rss-reader-linux-amd64.tar .
-	docker buildx build --platform linux/arm64 -o type=docker,dest=dist/rss-reader-linux-arm64.tar .
+	docker buildx build --builder $(BUILDX_BUILDER) --platform linux/amd64 -o type=docker,dest=dist/rss-reader-linux-amd64.tar .
+	docker buildx build --builder $(BUILDX_BUILDER) --platform linux/arm64 -o type=docker,dest=dist/rss-reader-linux-arm64.tar .
 	@echo "跨平台 Docker 构建完成，产物在 dist/ 目录"
 
 # 跨平台构建并推送到镜像仓库，用法: make docker-build-cross-push IMAGE=your-registry/rss-reader:latest
-docker-build-cross-push:
+docker-build-cross-push: docker-buildx-ensure
 	@if [ -z "$(IMAGE)" ]; then echo "请指定 IMAGE，例如: make docker-build-cross-push IMAGE=your-registry/rss-reader:latest"; exit 1; fi
-	docker buildx build --platform linux/amd64,linux/arm64 -t $(IMAGE) --push .
+	docker buildx build --builder $(BUILDX_BUILDER) --platform linux/amd64,linux/arm64 -t $(IMAGE) --push .
 
 # 单平台 Docker 构建
-docker-build-linux-amd64:
-	docker buildx build --platform linux/amd64 -t rss-reader:linux-amd64 --load .
+docker-build-linux-amd64: docker-buildx-ensure
+	docker buildx build --builder $(BUILDX_BUILDER) --platform linux/amd64 -t rss-reader:linux-amd64 --load .
 
-docker-build-linux-arm64:
-	docker buildx build --platform linux/arm64 -t rss-reader:linux-arm64 --load .
+docker-build-linux-arm64: docker-buildx-ensure
+	docker buildx build --builder $(BUILDX_BUILDER) --platform linux/arm64 -t rss-reader:linux-arm64 --load .

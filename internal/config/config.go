@@ -87,6 +87,15 @@ func applyEnvOverrides(cfg *Config) {
 	if v := os.Getenv("JWT_SECRET"); v != "" {
 		cfg.JWT.Secret = v
 	}
+	applyIntEnv("JWT_EXPIRE_HOURS", &cfg.JWT.ExpireHours)
+	if v := os.Getenv("SUPER_ADMIN_USERNAME"); v != "" {
+		cfg.SuperAdmin.Username = v
+	}
+	applyBoolEnv("AI_BACKFILL_ENABLED", &cfg.AIBackfill.Enabled)
+	applyIntEnv("AI_BACKFILL_INTERVAL_MINUTES", &cfg.AIBackfill.IntervalMinutes)
+	applyIntEnv("AI_BACKFILL_CLASSIFY_BATCH", &cfg.AIBackfill.ClassifyBatch)
+	applyIntEnv("AI_BACKFILL_TRANSLATE_BATCH", &cfg.AIBackfill.TranslateBatch)
+	applyIntEnv("AI_BACKFILL_DELAY_MS", &cfg.AIBackfill.DelayMS)
 	if v := os.Getenv("PORT"); v != "" {
 		if p, err := strconv.Atoi(v); err == nil {
 			cfg.Server.Port = p
@@ -106,5 +115,27 @@ func applyEnvOverrides(cfg *Config) {
 	}
 	if v := os.Getenv("LOG_LEVEL"); v != "" {
 		cfg.Log.Level = v
+	}
+}
+
+func applyIntEnv(key string, dst *int) {
+	v := os.Getenv(key)
+	if v == "" {
+		return
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return
+	}
+	*dst = n
+}
+
+func applyBoolEnv(key string, dst *bool) {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	switch v {
+	case "1", "true", "on", "yes":
+		*dst = true
+	case "0", "false", "off", "no":
+		*dst = false
 	}
 }

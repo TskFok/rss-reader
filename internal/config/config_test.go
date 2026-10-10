@@ -144,3 +144,60 @@ super_admin:
 	assert.Equal(t, "error", cfg.Log.Level)
 	assert.True(t, cfg.Server.Debug)
 }
+
+func TestLoad_EnvOverridesYAMLOnlyFields(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfgPath := filepath.Join(tmpDir, "config.yaml")
+	cfgContent := `
+jwt:
+  secret: "default-secret"
+  expire_hours: 24
+super_admin:
+  username: "yaml-admin"
+ai_backfill:
+  enabled: false
+  interval_minutes: 5
+  classify_batch: 3
+  translate_batch: 3
+  delay_ms_between_calls: 600
+`
+	require.NoError(t, os.WriteFile(cfgPath, []byte(cfgContent), 0644))
+
+	t.Setenv("JWT_EXPIRE_HOURS", "168")
+	t.Setenv("SUPER_ADMIN_USERNAME", "env-admin")
+	t.Setenv("AI_BACKFILL_ENABLED", "true")
+	t.Setenv("AI_BACKFILL_INTERVAL_MINUTES", "15")
+	t.Setenv("AI_BACKFILL_CLASSIFY_BATCH", "8")
+	t.Setenv("AI_BACKFILL_TRANSLATE_BATCH", "6")
+	t.Setenv("AI_BACKFILL_DELAY_MS", "1200")
+
+	cfg, err := Load(cfgPath)
+	require.NoError(t, err)
+	assert.Equal(t, 168, cfg.JWT.ExpireHours)
+	assert.Equal(t, "env-admin", cfg.SuperAdmin.Username)
+	assert.True(t, cfg.AIBackfill.Enabled)
+	assert.Equal(t, 15, cfg.AIBackfill.IntervalMinutes)
+	assert.Equal(t, 8, cfg.AIBackfill.ClassifyBatch)
+	assert.Equal(t, 6, cfg.AIBackfill.TranslateBatch)
+	assert.Equal(t, 1200, cfg.AIBackfill.DelayMS)
+}
+
+func TestLoad_EnvCanDisableAIBackfill(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfgPath := filepath.Join(tmpDir, "config.yaml")
+	cfgContent := `
+jwt:
+  secret: "default-secret"
+  expire_hours: 24
+ai_backfill:
+  enabled: true
+`
+	require.NoError(t, os.WriteFile(cfgPath, []byte(cfgContent), 0644))
+
+	t.Setenv("AI_BACKFILL_ENABLED", "false")
+
+	cfg, err := Load(cfgPath)
+	require.NoError(t, err)
+	assert.False(t, cfg.AIBackfill.Enabled)
+	assert.Equal(t, 24, cfg.JWT.ExpireHours)
+}

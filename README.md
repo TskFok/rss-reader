@@ -99,9 +99,21 @@ cd web && npm run dev
 
 ### Docker 部署
 
+从源码构建并启动。数据库口令和 JWT 放在 `.env`，不写进 compose 文件：
+
 ```bash
-docker-compose up -d
+cp .env.example .env
+# 编辑 .env：填写 MYSQL_ROOT_PASSWORD、MYSQL_PASSWORD、DB_DSN、JWT_SECRET
+docker compose up -d
 ```
+
+使用已经构建好的镜像时：
+
+```bash
+docker compose -f docker-compose.example.yml up -d
+```
+
+`RSS_READER_IMAGE` 默认是 `rss-reader:latest`。先执行 `make docker-build`，或把某个单平台目标打出的镜像名写进 `.env`。
 
 访问 http://localhost:8080
 
@@ -121,6 +133,28 @@ make build-windows-amd64  # dist/rss-reader-windows-amd64.exe
 # 打包全部平台
 make build
 ```
+
+### Docker 镜像
+
+编译阶段在构建机本机架构执行，Go 二进制按目标平台交叉编译。多架构清单需要推送到镜像仓库；本机 Docker 一次只能加载一个平台。
+
+```bash
+# 当前机器架构，本地镜像 rss-reader:latest
+make docker-build
+
+# linux/amd64 与 linux/arm64 镜像 tar，输出到 dist/
+# 若不存在名为 rss-reader 的 buildx builder，会自动创建
+make docker-build-cross
+
+# 只构建一个平台并加载到本机 Docker
+make docker-build-linux-amd64
+make docker-build-linux-arm64
+
+# 一次构建 linux/amd64,linux/arm64 并推送
+make docker-build-cross-push IMAGE=your-registry/rss-reader:latest
+```
+
+可通过 `BUILDX_BUILDER` 指定 builder 名称，默认是 `rss-reader`。
 
 ## API
 
@@ -191,9 +225,16 @@ make build
 - `CONFIG`：配置文件路径
 - `DB_DSN`：数据库连接串
 - `JWT_SECRET`：JWT 密钥
+- `JWT_EXPIRE_HOURS`：JWT 有效期小时数
+- `SUPER_ADMIN_USERNAME`：超级管理员用户名；留空则仍使用配置文件中的值，未配置时首个注册用户成为超级管理员
 - `PORT`：服务端口
 - `GIN_DEBUG`：是否开启 Gin debug 模式，支持 `1`、`true`、`on`
 - `LOG_LEVEL`：日志等级，支持 `debug`、`info`、`warn`、`error`
+- `AI_BACKFILL_ENABLED`：是否开启 AI 补漏，支持 `1`、`true`、`on`、`yes` 与 `0`、`false`、`off`、`no`
+- `AI_BACKFILL_INTERVAL_MINUTES`：AI 补漏执行周期分钟数
+- `AI_BACKFILL_CLASSIFY_BATCH`：每轮最多补分类条数
+- `AI_BACKFILL_TRANSLATE_BATCH`：每轮最多补翻译条数
+- `AI_BACKFILL_DELAY_MS`：AI 补漏调用间隔毫秒数
 - `FEISHU_APP_ID`：飞书应用 App ID
 - `FEISHU_APP_SECRET`：飞书应用 App Secret
 - `FEISHU_REDIRECT`：飞书 OAuth 回调地址

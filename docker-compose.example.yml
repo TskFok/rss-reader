@@ -1,0 +1,59 @@
+# 使用已构建镜像启动 RSS Reader 和 MySQL。
+# 密码与 JWT 从项目根目录的 .env 读取，不要写进本文件。
+#
+#   cp .env.example .env
+#   # 编辑 .env
+#   docker compose -f docker-compose.example.yml up -d
+#
+# 镜像默认是本机的 rss-reader:latest（make docker-build 或 make docker-build-linux-*）。
+# 使用仓库镜像时在 .env 设置 RSS_READER_IMAGE。
+# 需要在启动时从源码构建，取消 rss-reader 服务下 build 的注释。
+
+services:
+  rss-reader:
+    image: ${RSS_READER_IMAGE:-rss-reader:latest}
+    # build: .
+    ports:
+      - "${RSS_READER_PORT:-8080}:8080"
+    environment:
+      TZ: Asia/Shanghai
+      CONFIG: /config.yaml
+      DB_DSN: ${DB_DSN:?set DB_DSN in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_EXPIRE_HOURS: ${JWT_EXPIRE_HOURS:-168}
+      SUPER_ADMIN_USERNAME: ${SUPER_ADMIN_USERNAME:-}
+      PORT: "8080"
+      GIN_DEBUG: ${GIN_DEBUG:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      AI_BACKFILL_ENABLED: ${AI_BACKFILL_ENABLED:-true}
+      AI_BACKFILL_INTERVAL_MINUTES: ${AI_BACKFILL_INTERVAL_MINUTES:-5}
+      AI_BACKFILL_CLASSIFY_BATCH: ${AI_BACKFILL_CLASSIFY_BATCH:-3}
+      AI_BACKFILL_TRANSLATE_BATCH: ${AI_BACKFILL_TRANSLATE_BATCH:-3}
+      AI_BACKFILL_DELAY_MS: ${AI_BACKFILL_DELAY_MS:-600}
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+      FEISHU_REDIRECT: ${FEISHU_REDIRECT:-}
+    working_dir: /
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-rss_reader}
+      MYSQL_USER: ${MYSQL_USER:-rss_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+    command: --default-time-zone=+08:00
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_data:
