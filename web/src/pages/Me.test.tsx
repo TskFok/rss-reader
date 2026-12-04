@@ -40,13 +40,16 @@ function setupLocalStorage() {
   };
 }
 
-function renderMe(isSuperAdmin = false) {
+function renderMe(isSuperAdmin = false, stored: Record<string, string> = {}) {
   setupLocalStorage();
   localStorage.setItem('token', 'token');
   localStorage.setItem(
     'user',
     JSON.stringify({ id: 1, username: 'alice', status: 'active', is_super_admin: isSuperAdmin, created_at: '' })
   );
+  for (const [key, value] of Object.entries(stored)) {
+    localStorage.setItem(key, value);
+  }
 
   render(
     <MemoryRouter initialEntries={['/me']}>
@@ -82,6 +85,22 @@ test('我的页面承载原顶部右侧的个人与偏好操作', async () => {
   await user.click(screen.getByRole('button', { name: '退出' }));
   expect(screen.getByText('登录页')).toBeInTheDocument();
   expect(localStorage.getItem('token')).toBeNull();
+});
+
+test('我的页面可以设置字体大小，并作用到全站且记住选择', async () => {
+  const user = userEvent.setup();
+  renderMe(false, { 'ui.fontScale': '1.125' });
+
+  const fontSize = screen.getByRole('combobox', { name: '字体大小' });
+  expect(fontSize).toHaveValue('1.125');
+  expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('1.125');
+
+  await user.selectOptions(fontSize, '1.5');
+
+  expect(fontSize).toHaveValue('1.5');
+  expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('1.5');
+  expect(localStorage.getItem('ui.fontScale')).toBe('1.5');
+  document.documentElement.style.removeProperty('--app-font-scale');
 });
 
 test('超级管理员开关在设置加载完成前显示加载态，不闪错误状态', async () => {

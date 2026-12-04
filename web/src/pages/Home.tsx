@@ -1,6 +1,7 @@
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useCallback,
   type CSSProperties,
@@ -41,6 +42,14 @@ import {
   setStoredArticleDetailSize,
   type ArticleDetailSize,
 } from '../utils/articleDetailSize';
+import {
+  DEFAULT_HOME_SIDEBAR_WIDTH,
+  MIN_HOME_CONTENT_WIDTH,
+  MIN_HOME_SIDEBAR_WIDTH,
+  clampHomeSidebarWidth,
+  getStoredHomeSidebarWidth,
+  setStoredHomeSidebarWidth,
+} from '../utils/homeSidebarWidth';
 
 const PAGE_SIZE = 20;
 const DETAIL_MIN_HEIGHT = 280;
@@ -98,18 +107,39 @@ export default function Home() {
     typeof window === 'undefined' || window.innerWidth > 860
   );
   const [resizeAxis, setResizeAxis] = useState<'width' | 'height' | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState<number | null>(() => getStoredHomeSidebarWidth());
+  const [sidebarResizing, setSidebarResizing] = useState(false);
   const sidebarLoadedRef = useRef(false);
   const syncedReadIdRef = useRef<number | null>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
   const detailDockScrollRef = useRef<HTMLDivElement>(null);
   const readingPanelsRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const articleDetailSizeRef = useRef(articleDetailSize);
   const resizeAxisRef = useRef<'width' | 'height' | null>(null);
+  const preferredSidebarWidthRef = useRef(sidebarWidth);
+  const sidebarResizingRef = useRef(false);
+  const sidebarDragOriginRef = useRef({ pointerX: 0, width: 0 });
 
   const updateArticleDetailSize = useCallback((nextSize: ArticleDetailSize) => {
     articleDetailSizeRef.current = nextSize;
     setArticleDetailSize(nextSize);
   }, []);
+
+  const applySidebarWidthToViewport = useCallback(() => {
+    if (window.innerWidth <= 860) return;
+    const preferred = preferredSidebarWidthRef.current;
+    if (preferred == null) return;
+    const containerWidth = layoutRef.current?.getBoundingClientRect().width ?? 0;
+    if (containerWidth <= 0) return;
+    const next = clampHomeSidebarWidth(preferred, containerWidth);
+    setSidebarWidth((current) => (current === next ? current : next));
+  }, []);
+
+  useLayoutEffect(() => {
+    applySidebarWidthToViewport();
+  }, [applySidebarWidthToViewport, isWideViewport]);
 
   useEffect(() => {
     const updateViewport = () => {
@@ -117,13 +147,15 @@ export default function Home() {
       updateArticleDetailSize(
         clampArticleDetailSize(articleDetailSizeRef.current, getDetailMaxHeight())
       );
+      applySidebarWidthToViewport();
     };
     window.addEventListener('resize', updateViewport);
     return () => window.removeEventListener('resize', updateViewport);
-  }, [updateArticleDetailSize]);
+  }, [applySidebarWidthToViewport, updateArticleDetailSize]);
 
   useEffect(() => () => {
     document.body.classList.remove('article-detail-resizing');
+    document.body.classList.remove('home-pane-resizing');
   }, []);
 
   useEffect(() => {
@@ -460,9 +492,73 @@ export default function Home() {
       } as CSSProperties)
     : undefined;
 
+  const layoutWidth = layoutRef.current?.getBoundingClientRect().width ?? 0;
+  const sidebarMax =
+    layoutWidth > 0
+      ? Math.max(MIN_HOME_SIDEBAR_WIDTH, Math.floor(layoutWidth) - MIN_HOME_CONTENT_WIDTH)
+      : undefined;
+  const layoutStyle =
+    isWideViewport && sidebarWidth != null
+      ? ({ '--home-sidebar-width': `${sidebarWidth}px` } as CSSProperties)
+      : undefined;
+
+  const beginSidebarResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isWideViewport) return;
+    const measured = sidebarRef.current?.getBoundingClientRect().width ?? 0;
+    const width =
+      preferredSidebarWidthRef.current ??
+      (measured > 0 ? Math.round(measured) : DEFAULT_HOME_SIDEBAR_WIDTH);
+    preferredSidebarWidthRef.current = width;
+    sidebarDragOriginRef.current = { pointerX: event.clientX, width };
+    sidebarResizingRef.current = true;
+    setSidebarResizing(true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    document.body.classList.add('home-pane-resizing');
+  };
+
+  const resizeSidebar = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!sidebarResizingRef.current) return;
+    const bounds = layoutRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const { pointerX, width } = sidebarDragOriginRef.current;
+    const next = clampHomeSidebarWidth(width + (event.clientX - pointerX), bounds.width);
+    preferredSidebarWidthRef.current = next;
+    setSidebarWidth(next);
+  };
+
+  const finishSidebarResize = () => {
+    if (!sidebarResizingRef.current) return;
+    sidebarResizingRef.current = false;
+    setSidebarResizing(false);
+    document.body.classList.remove('home-pane-resizing');
+    if (preferredSidebarWidthRef.current != null) {
+      setStoredHomeSidebarWidth(preferredSidebarWidthRef.current);
+    }
+  };
+
+  const adjustSidebarWidthByKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    const measured = sidebarRef.current?.getBoundingClientRect().width ?? 0;
+    const base =
+      sidebarWidth ??
+      preferredSidebarWidthRef.current ??
+      (measured > 0 ? measured : DEFAULT_HOME_SIDEBAR_WIDTH);
+    const step = event.shiftKey ? 48 : 16;
+    const next = clampHomeSidebarWidth(base + direction * step, layoutRef.current?.getBoundingClientRect().width ?? 0);
+    preferredSidebarWidthRef.current = next;
+    setSidebarWidth(next);
+    setStoredHomeSidebarWidth(next);
+  };
+
   return (
-    <div className={homeLayout === 'detail-centered' ? 'home-layout home-layout--detail-centered' : 'home-layout'}>
-      <aside className="home-sidebar">
+    <div
+      ref={layoutRef}
+      className={homeLayout === 'detail-centered' ? 'home-layout home-layout--detail-centered' : 'home-layout'}
+      style={layoutStyle}
+    >
+      <aside ref={sidebarRef} className={`home-sidebar${sidebarResizing ? ' home-sidebar--resizing' : ''}`}>
         <div className="sidebar-header">订阅</div>
         {sidebarLoading ? (
           <div className="sidebar-empty">加载中...</div>
@@ -563,6 +659,24 @@ export default function Home() {
               <div className="sidebar-empty">暂无订阅，请先添加订阅</div>
             )}
           </div>
+        )}
+        {isWideViewport && (
+          <div
+            role="separator"
+            aria-label="调整订阅列表宽度"
+            aria-orientation="vertical"
+            aria-valuemin={MIN_HOME_SIDEBAR_WIDTH}
+            aria-valuemax={sidebarMax}
+            aria-valuenow={sidebarWidth ?? undefined}
+            tabIndex={0}
+            title="拖动调整订阅列表和内容宽度"
+            className="home-sidebar-resize-handle"
+            onPointerDown={beginSidebarResize}
+            onPointerMove={resizeSidebar}
+            onPointerUp={finishSidebarResize}
+            onPointerCancel={finishSidebarResize}
+            onKeyDown={adjustSidebarWidthByKeyboard}
+          />
         )}
       </aside>
 

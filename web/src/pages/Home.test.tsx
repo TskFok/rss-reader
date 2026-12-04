@@ -788,3 +788,92 @@ test('刷新订阅后重新请求当前选中文章详情', async () => {
     expect(document.querySelector('.article-detail-content')?.innerHTML).toContain('刷新后正文');
   });
 });
+
+test('拖动分界后同时改变订阅列表和内容宽度并记住列表宽度', async () => {
+  mockLocalStorage();
+  const router = renderHomeAt('/');
+  const { container } = render(<RouterProvider router={router} />);
+
+  await screen.findByRole('button', { name: '全部订阅' });
+  const layout = container.querySelector('.home-layout') as HTMLDivElement;
+  vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+    top: 0,
+    width: 1200,
+    height: 800,
+  } as DOMRect);
+  const handle = screen.getByRole('separator', { name: '调整订阅列表宽度' });
+
+  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 260 });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 420 });
+  fireEvent.pointerUp(handle, { pointerId: 1 });
+
+  expect(layout.style.getPropertyValue('--home-sidebar-width')).toBe('420px');
+  expect(window.localStorage.getItem('home.sidebar.width')).toBe('420');
+  expect(container.querySelector('.home-content')).toBeTruthy();
+});
+
+test('重新进入首页时恢复订阅列表宽度，内容区继续占满剩余空间', async () => {
+  mockLocalStorage();
+  window.localStorage.setItem('home.sidebar.width', '380');
+  const router = renderHomeAt('/');
+  const { container } = render(<RouterProvider router={router} />);
+
+  await screen.findByRole('button', { name: '全部订阅' });
+  const layout = container.querySelector('.home-layout') as HTMLDivElement;
+  expect(layout.style.getPropertyValue('--home-sidebar-width')).toBe('380px');
+});
+
+test('订阅列表宽度手柄可用键盘调整并保存', async () => {
+  mockLocalStorage();
+  const router = renderHomeAt('/');
+  const { container } = render(<RouterProvider router={router} />);
+
+  await screen.findByRole('button', { name: '全部订阅' });
+  const handle = screen.getByRole('separator', { name: '调整订阅列表宽度' });
+  handle.focus();
+  fireEvent.keyDown(handle, { key: 'ArrowRight' });
+
+  const layout = container.querySelector('.home-layout') as HTMLDivElement;
+  expect(layout.style.getPropertyValue('--home-sidebar-width')).toBe('276px');
+  expect(window.localStorage.getItem('home.sidebar.width')).toBe('276');
+});
+
+test('窄屏不显示订阅列表宽度手柄', async () => {
+  const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 500 });
+  mockLocalStorage();
+  window.localStorage.setItem('home.sidebar.width', '400');
+  const router = renderHomeAt('/');
+  const { container } = render(<RouterProvider router={router} />);
+
+  await screen.findByRole('button', { name: '全部订阅' });
+  expect(screen.queryByRole('separator', { name: '调整订阅列表宽度' })).not.toBeInTheDocument();
+  const layout = container.querySelector('.home-layout') as HTMLDivElement;
+  expect(layout.style.getPropertyValue('--home-sidebar-width')).toBe('');
+
+  if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
+});
+
+test('窗口变窄时收缩过大的订阅列表宽度且不改写已保存偏好', async () => {
+  mockLocalStorage();
+  window.localStorage.setItem('home.sidebar.width', '700');
+  const router = renderHomeAt('/');
+  const { container } = render(<RouterProvider router={router} />);
+
+  await screen.findByRole('button', { name: '全部订阅' });
+  const layout = container.querySelector('.home-layout') as HTMLDivElement;
+  vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+    top: 0,
+    width: 600,
+    height: 800,
+  } as DOMRect);
+
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  expect(layout.style.getPropertyValue('--home-sidebar-width')).toBe('320px');
+  expect(window.localStorage.getItem('home.sidebar.width')).toBe('700');
+});

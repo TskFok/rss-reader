@@ -4,12 +4,13 @@ import UiStyleControl from '../components/UiStyleControl';
 import Modal from '../components/Modal';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { FONT_SCALE_OPTIONS, parseFontScale } from '../utils/fontScale';
 import { useToast } from '../contexts/ToastContext';
 import { userSettingsApi } from '../api/client';
 
 export default function Me() {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, fontScale, setFontScale } = useTheme();
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -81,6 +82,25 @@ export default function Me() {
               <p>切换阅读器的整体视觉风格</p>
             </div>
             <UiStyleControl variant="header" />
+          </div>
+
+          <div className="me-setting-row">
+            <div>
+              <h2>字体大小</h2>
+              <p>调整全站文字大小，下次打开仍然保留</p>
+            </div>
+            <select
+              className="ui-style-select"
+              aria-label="字体大小"
+              value={String(fontScale)}
+              onChange={(event) => setFontScale(parseFontScale(event.target.value))}
+            >
+              {FONT_SCALE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="me-setting-row">

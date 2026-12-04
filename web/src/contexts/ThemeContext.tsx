@@ -1,4 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import {
+  type FontScale,
+  getStoredFontScale,
+  parseFontScale,
+  setStoredFontScale,
+} from '../utils/fontScale';
 
 export type Theme = 'light' | 'dark';
 
@@ -23,6 +29,8 @@ type ThemeContextValue = {
   toggleTheme: () => void;
   uiStyle: UiStyle;
   setUiStyle: (style: UiStyle) => void;
+  fontScale: FontScale;
+  setFontScale: (scale: FontScale) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -90,9 +98,15 @@ function applyUiStyleToDocument(uiStyle: UiStyle) {
   document.documentElement.dataset.uiStyle = uiStyle;
 }
 
+function applyFontScaleToDocument(scale: FontScale) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.style.setProperty('--app-font-scale', String(scale));
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
   const [uiStyle, setUiStyleState] = useState<UiStyle>(() => getInitialUiStyle());
+  const [fontScale, setFontScaleState] = useState<FontScale>(() => getStoredFontScale());
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -120,6 +134,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setUiStyleState(style);
   }, []);
 
+  const setFontScale = useCallback((scale: FontScale) => {
+    setFontScaleState(parseFontScale(String(scale)));
+  }, []);
+
+  useLayoutEffect(() => {
+    applyFontScaleToDocument(fontScale);
+    setStoredFontScale(fontScale);
+  }, [fontScale]);
+
   const value = useMemo<ThemeContextValue>(() => {
     return {
       theme,
@@ -127,8 +150,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
       uiStyle,
       setUiStyle,
+      fontScale,
+      setFontScale,
     };
-  }, [theme, uiStyle, setUiStyle]);
+  }, [theme, uiStyle, setUiStyle, fontScale, setFontScale]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

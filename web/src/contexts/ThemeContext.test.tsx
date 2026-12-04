@@ -468,3 +468,48 @@ test('ThemeProvider: 从 localStorage 恢复 aurora 界面风格', () => {
   Object.defineProperty(window, 'matchMedia', { value: originalMatchMedia, configurable: true });
   Object.defineProperty(window, 'localStorage', { value: originalLocalStorage, configurable: true });
 });
+
+test('ThemeProvider: 恢复并切换字体大小，写入根节点变量与 localStorage', async () => {
+  const user = userEvent.setup();
+  const originalLocalStorage = window.localStorage;
+  const store = new Map<string, string>([['ui.fontScale', '1.25']]);
+  const mockLocalStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value);
+    },
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+  };
+  Object.defineProperty(window, 'localStorage', { value: mockLocalStorage, configurable: true });
+  const originalMatchMedia = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', { value: undefined, configurable: true });
+
+  function FontScaleToggle() {
+    const { fontScale, setFontScale } = useTheme();
+    return (
+      <button type="button" onClick={() => setFontScale(1.5)}>
+        {fontScale}
+      </button>
+    );
+  }
+
+  render(
+    <ThemeProvider>
+      <FontScaleToggle />
+    </ThemeProvider>
+  );
+
+  expect(screen.getByRole('button', { name: '1.25' })).toBeInTheDocument();
+  expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('1.25');
+  expect(window.localStorage.getItem('ui.fontScale')).toBe('1.25');
+
+  await user.click(screen.getByRole('button', { name: '1.25' }));
+  expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('1.5');
+  expect(window.localStorage.getItem('ui.fontScale')).toBe('1.5');
+
+  document.documentElement.style.removeProperty('--app-font-scale');
+  Object.defineProperty(window, 'matchMedia', { value: originalMatchMedia, configurable: true });
+  Object.defineProperty(window, 'localStorage', { value: originalLocalStorage, configurable: true });
+});
