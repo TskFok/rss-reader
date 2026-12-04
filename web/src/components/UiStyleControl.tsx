@@ -1,7 +1,7 @@
 import { type UiStyle, useTheme } from '../contexts/ThemeContext';
 
 const UI_STYLE_OPTIONS: { value: UiStyle; label: string }[] = [
-  { value: 'glass', label: '玻璃态' },
+  { value: 'glass', label: 'Pulse' },
   { value: 'eink', label: '电子纸' },
   { value: 'kinetic', label: '动态排版' },
   { value: 'motion-driven', label: 'Motion-Driven' },
@@ -30,7 +30,7 @@ export default function UiStyleControl({ variant = 'header' }: Props) {
       className={variant === 'floating' ? 'ui-style-select ui-style-select--floating' : 'ui-style-select'}
       value={uiStyle}
       onChange={(e) => setUiStyle(e.target.value as UiStyle)}
-      aria-label="界面风格：玻璃态、电子纸、动态排版、Motion-Driven、复古未来、HUD / Sci-Fi FUI、Vibrant、Aurora UI、Gradient Mesh / Aurora Evolved、Memphis Design、Y2K 美学、赛博朋克或像素风"
+      aria-label="界面风格：Pulse、电子纸、动态排版、Motion-Driven、复古未来、HUD / Sci-Fi FUI、Vibrant、Aurora UI、Gradient Mesh / Aurora Evolved、Memphis Design、Y2K 美学、赛博朋克或像素风"
       title="在多种界面风格间切换；Y2K 为千禧年镭射高光与气泡圆角；像素风为 8-bit 硬边与阶梯阴影"
     >
       {UI_STYLE_OPTIONS.map((o) => (

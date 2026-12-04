@@ -47,6 +47,7 @@ test('侧边栏提供“我的”入口并移除顶部栏', () => {
   renderLayoutAt('/me');
 
   expect(screen.getByRole('link', { name: /我的/ })).toHaveClass('active');
+  expect(document.querySelector('.nice-admin-sidebar-logo svg')).not.toBeNull();
   expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '打开或关闭侧边导航' })).toBeInTheDocument();
   expect(screen.getByText('我的页面')).toBeInTheDocument();

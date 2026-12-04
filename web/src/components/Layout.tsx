@@ -43,7 +43,13 @@ export default function Layout() {
     <div className="nice-admin-layout">
       <aside className={`nice-admin-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="nice-admin-sidebar-brand">
-          <span className="nice-admin-sidebar-logo">RSS</span>
+          <span className="nice-admin-sidebar-logo" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 6a8 8 0 0 1 8 8" />
+              <path d="M2 2.5a11.5 11.5 0 0 1 11.5 11.5" />
+              <circle cx="3" cy="13" r="1.2" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
           {!sidebarCollapsed && <span className="nice-admin-sidebar-title">RSS Reader</span>}
         </div>
         <nav className="nice-admin-sidebar-nav">

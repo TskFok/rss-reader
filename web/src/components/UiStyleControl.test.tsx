@@ -38,6 +38,7 @@ test('UiStyleControl: 可选 kinetic / motion-driven / retro-futurism / hud-scif
 
   const select = screen.getByRole('combobox', { name: /界面风格/ });
   expect(select).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Pulse' })).toBeInTheDocument();
   expect(Array.from((select as HTMLSelectElement).options).map((o) => o.value)).toEqual([
     'glass',
     'eink',
